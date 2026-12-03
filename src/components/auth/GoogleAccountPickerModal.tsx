@@ -12,6 +12,49 @@ export interface GoogleAccountPickerModalProps {
   loadingEmail?: string | null;
 }
 
+const FALLBACK_DEMO_ACCOUNTS: UserDTO[] = [
+  {
+    id: "demo-raka",
+    name: "Raka Pratama",
+    email: "raka.240511@student.uny.ac.id",
+    nim: "24051130088",
+    avatarColor: "#1A73E8",
+    initials: "RP",
+  },
+  {
+    id: "demo-dina",
+    name: "Dina Maharani",
+    email: "dina.240511@student.uny.ac.id",
+    nim: "24051130093",
+    avatarColor: "#1E8E3E",
+    initials: "DM",
+  },
+  {
+    id: "demo-budi",
+    name: "Budi Santoso",
+    email: "budi.240511@student.uny.ac.id",
+    nim: "24051130097",
+    avatarColor: "#E37400",
+    initials: "BS",
+  },
+  {
+    id: "demo-siti",
+    name: "Siti Rahmawati",
+    email: "siti.240511@student.uny.ac.id",
+    nim: "24051130103",
+    avatarColor: "#007B83",
+    initials: "SR",
+  },
+  {
+    id: "demo-andi",
+    name: "Andi Wijaya",
+    email: "andi.240511@student.uny.ac.id",
+    nim: "24051130110",
+    avatarColor: "#8E24AA",
+    initials: "AW",
+  },
+];
+
 export function GoogleAccountPickerModal({
   open,
   onClose,
@@ -99,12 +142,8 @@ export function GoogleAccountPickerModal({
         </div>
 
         <div className="max-h-[60vh] divide-y divide-[var(--outline-variant)] overflow-y-auto px-2 py-2">
-          {accounts.length === 0 ? (
-            <div className="p-6 text-center text-sm text-[var(--on-surface-variant)]">
-              Memuat daftar akun kampus...
-            </div>
-          ) : (
-            accounts.map((account) => {
+          {(accounts.length > 0 ? accounts : FALLBACK_DEMO_ACCOUNTS).map(
+            (account) => {
               const isLoading = loadingEmail === account.email;
               return (
                 <button
@@ -146,7 +185,7 @@ export function GoogleAccountPickerModal({
                   )}
                 </button>
               );
-            })
+            }
           )}
         </div>
 

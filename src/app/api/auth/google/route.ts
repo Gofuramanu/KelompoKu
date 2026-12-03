@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import {
   deriveInitials,
   deriveNameFromEmail,
+  handleDatabaseError,
   parseJsonBody,
   pickClassroomColor,
   USER_SELECT,
@@ -19,41 +20,45 @@ export async function POST(request: Request) {
   const parsed = await parseJsonBody(request, googleSchema);
   if (parsed.error) return parsed.error;
 
-  const email = parsed.data.email.toLowerCase();
+  try {
+    const email = parsed.data.email.toLowerCase();
 
-  let user = await prisma.user.findUnique({
-    where: { email },
-    select: USER_SELECT,
-  });
-
-  if (!user) {
-    if (!email.endsWith("@student.uny.ac.id")) {
-      return NextResponse.json(
-        {
-          error:
-            "Gunakan akun Google kampus (@student.uny.ac.id) atau akun demo yang tersedia.",
-        },
-        { status: 403 }
-      );
-    }
-
-    const displayName = parsed.data.name || deriveNameFromEmail(email);
-    const passwordHash = await hashPassword("password123");
-
-    user = await prisma.user.create({
-      data: {
-        name: displayName,
-        email,
-        nim: null,
-        passwordHash,
-        initials: deriveInitials(displayName),
-        avatarColor: pickClassroomColor(email),
-      },
+    let user = await prisma.user.findUnique({
+      where: { email },
       select: USER_SELECT,
     });
+
+    if (!user) {
+      if (!email.endsWith("@student.uny.ac.id")) {
+        return NextResponse.json(
+          {
+            error:
+              "Gunakan akun Google kampus (@student.uny.ac.id) atau akun demo yang tersedia.",
+          },
+          { status: 403 }
+        );
+      }
+
+      const displayName = parsed.data.name || deriveNameFromEmail(email);
+      const passwordHash = await hashPassword("password123");
+
+      user = await prisma.user.create({
+        data: {
+          name: displayName,
+          email,
+          nim: null,
+          passwordHash,
+          initials: deriveInitials(displayName),
+          avatarColor: pickClassroomColor(email),
+        },
+        select: USER_SELECT,
+      });
+    }
+
+    await setSessionCookie(user.id);
+
+    return NextResponse.json({ user });
+  } catch (err) {
+    return handleDatabaseError(err, "Gagal masuk dengan akun Google.");
   }
-
-  await setSessionCookie(user.id);
-
-  return NextResponse.json({ user });
 }

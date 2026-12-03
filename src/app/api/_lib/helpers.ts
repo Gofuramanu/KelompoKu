@@ -112,6 +112,58 @@ export async function parseJsonBody<T>(
   return { data: parsed.data };
 }
 
+export function handleDatabaseError(
+  err: unknown,
+  fallbackMessage: string
+): NextResponse {
+  console.error("[API_ERROR]", err);
+
+  const code =
+    typeof err === "object" && err !== null && "code" in err
+      ? String((err as { code?: unknown }).code)
+      : "";
+  const msg = err instanceof Error ? err.message : String(err);
+
+  if (!process.env.DATABASE_URL) {
+    return NextResponse.json(
+      {
+        error:
+          "Environment variable DATABASE_URL belum dikonfigurasi di server.",
+      },
+      { status: 500 }
+    );
+  }
+
+  if (code === "P2021" || msg.includes("does not exist")) {
+    return NextResponse.json(
+      {
+        error:
+          "Tabel database belum dibuat. Jalankan `npx prisma db push` dan `npx prisma db seed` ke database produksi.",
+      },
+      { status: 500 }
+    );
+  }
+
+  if (
+    code === "P1000" ||
+    code === "P1001" ||
+    code === "P1002" ||
+    msg.includes("Can't reach database") ||
+    msg.includes("Authentication failed") ||
+    msg.includes("Error validating datasource")
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "Gagal terhubung ke database PostgreSQL. Periksa kembali nilai DATABASE_URL di Environment Variables.",
+      },
+      { status: 500 }
+    );
+  }
+
+  return NextResponse.json({ error: fallbackMessage }, { status: 500 });
+}
+
 export function emptyStatusBreakdown(): Record<TaskStatus, number> {
   return {
     TODO: 0,

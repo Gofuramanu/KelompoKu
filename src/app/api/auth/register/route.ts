@@ -4,6 +4,7 @@ import { hashPassword, setSessionCookie } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import {
   deriveInitials,
+  handleDatabaseError,
   parseJsonBody,
   pickClassroomColor,
   USER_SELECT,
@@ -20,36 +21,40 @@ export async function POST(request: Request) {
   const parsed = await parseJsonBody(request, registerSchema);
   if (parsed.error) return parsed.error;
 
-  const email = parsed.data.email.toLowerCase();
-  const existing = await prisma.user.findUnique({
-    where: { email },
-    select: { id: true },
-  });
+  try {
+    const email = parsed.data.email.toLowerCase();
+    const existing = await prisma.user.findUnique({
+      where: { email },
+      select: { id: true },
+    });
 
-  if (existing) {
-    return NextResponse.json(
-      { error: "Email sudah terdaftar." },
-      { status: 409 }
-    );
+    if (existing) {
+      return NextResponse.json(
+        { error: "Email sudah terdaftar." },
+        { status: 409 }
+      );
+    }
+
+    const passwordHash = await hashPassword(parsed.data.password);
+    const name = parsed.data.name;
+    const nim = parsed.data.nim?.trim() || null;
+
+    const user = await prisma.user.create({
+      data: {
+        name,
+        email,
+        nim,
+        passwordHash,
+        initials: deriveInitials(name),
+        avatarColor: pickClassroomColor(email),
+      },
+      select: USER_SELECT,
+    });
+
+    await setSessionCookie(user.id);
+
+    return NextResponse.json({ user }, { status: 201 });
+  } catch (err) {
+    return handleDatabaseError(err, "Gagal mendaftarkan akun.");
   }
-
-  const passwordHash = await hashPassword(parsed.data.password);
-  const name = parsed.data.name;
-  const nim = parsed.data.nim?.trim() || null;
-
-  const user = await prisma.user.create({
-    data: {
-      name,
-      email,
-      nim,
-      passwordHash,
-      initials: deriveInitials(name),
-      avatarColor: pickClassroomColor(email),
-    },
-    select: USER_SELECT,
-  });
-
-  await setSessionCookie(user.id);
-
-  return NextResponse.json({ user }, { status: 201 });
 }
