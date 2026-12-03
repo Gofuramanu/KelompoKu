@@ -62,11 +62,11 @@ export const STATUS_CONFIG: Record<TaskStatus, StatusConfigItem> = {
 
 export const BANNER_PRESETS = [
   "#1967D2",
-  "#007B83",
+  "#00695C",
   "#137333",
-  "#E37400",
-  "#7627BB",
   "#3C4043",
+  "#007B83",
+  "#1A56DB",
 ] as const;
 
 export type DeadlineUrgency =

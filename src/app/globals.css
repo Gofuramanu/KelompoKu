@@ -1,26 +1,319 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ============================================================================
+   LIGHT MODE TOKENS (Clean White Classroom Tonal Architecture)
+   ============================================================================ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #f8f9fa;
+  --surface-lowest: #f1f3f4;
+  --surface-low: #ffffff;
+  --surface: #ffffff;
+  --surface-high: #f1f3f4;
+  --surface-highest: #e8eaed;
+
+  --on-surface: #202124;
+  --on-surface-variant: #595959;
+  --outline: #747775;
+  --outline-variant: #dadce0;
+
+  --primary: #1a73e8;
+  --on-primary: #ffffff;
+  --primary-container: #1a73e8;
+  --on-primary-container: #ffffff;
+  --secondary-container: #e8f0fe;
+  --on-secondary-container: #1558b0;
+
+  --status-danger: #d93025;
+  --status-danger-container: #fce8e6;
+  --on-status-danger-container: #b3261e;
+  --status-danger-border: #f2b8b5;
+
+  --status-progress: #1a73e8;
+  --status-progress-container: #e8f0fe;
+  --on-status-progress-container: #1558b0;
+  --status-progress-border: #aecbfa;
+
+  --status-warning: #f9ab00;
+  --status-warning-container: #fef7e0;
+  --on-status-warning-container: #7a4b00;
+  --status-warning-border: #f9ab00;
+
+  --status-success: #1e8e3e;
+  --status-success-container: #e6f4ea;
+  --on-status-success-container: #137333;
+  --status-success-border: #a8dab5;
+
+  --scrim: rgba(16, 19, 26, 0.55);
+  --focus-ring: #1f4e79;
+
+  /* Typography tokens (offline-safe system/local stack) */
+  --font-display: "Red Hat Display", "Plus Jakarta Sans", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Instrument Sans", "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Red Hat Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Legacy aliases */
+  --background: var(--bg);
+  --foreground: var(--on-surface);
+}
+
+/* ============================================================================
+   DARK MODE TOKENS (Slate-Navy Tonal Architecture)
+   ============================================================================ */
+html.dark {
+  --bg: #10131a;
+  --surface-lowest: #0b0e15;
+  --surface-low: #191c23;
+  --surface: #1d2027;
+  --surface-high: #272a31;
+  --surface-highest: #32353c;
+
+  --on-surface: #e0e2ec;
+  --on-surface-variant: #c1c6d6;
+  --outline: #8b909f;
+  --outline-variant: #414754;
+
+  --primary: #adc7ff;
+  --on-primary: #002e68;
+  --primary-container: #1a73e8;
+  --on-primary-container: #ffffff;
+  --secondary-container: #2e4673;
+  --on-secondary-container: #d8e2ff;
+
+  --status-danger: #ff897d;
+  --status-danger-container: #5c1414;
+  --on-status-danger-container: #ffdad6;
+  --status-danger-border: rgba(255, 137, 125, 0.42);
+
+  --status-progress: #adc7ff;
+  --status-progress-container: #17335e;
+  --on-status-progress-container: #d8e2ff;
+  --status-progress-border: rgba(173, 199, 255, 0.38);
+
+  --status-warning: #f9ab00;
+  --status-warning-container: #4a3300;
+  --on-status-warning-container: #ffe08a;
+  --status-warning-border: rgba(249, 171, 0, 0.48);
+
+  --status-success: #6dd58c;
+  --status-success-container: #113d22;
+  --on-status-success-container: #c4eed0;
+  --status-success-border: rgba(109, 213, 140, 0.42);
+
+  --scrim: rgba(11, 14, 21, 0.78);
+  --focus-ring: #adc7ff;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-background: var(--bg);
+  --color-foreground: var(--on-surface);
+  --font-sans: var(--font-sans);
+  --font-display: var(--font-display);
+  --font-mono: var(--font-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+html,
+body {
+  background-color: var(--bg);
+  color: var(--on-surface);
+  font-family: var(--font-sans);
+}
+
+html.dark,
+html.dark body {
+  background-color: var(--bg);
+  color: var(--on-surface);
+  color-scheme: dark;
+}
+
+/* Typography utilities */
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Motion */
+@keyframes surfaceEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.animate-surface-enter {
+  animation: surfaceEnter 220ms cubic-bezier(0.2, 0, 0, 1) both;
+}
+
+/* WCAG 2.2 SC 2.4.7 Focus Visible */
+*:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.text-secondary {
+  color: var(--on-surface-variant);
+}
+
+/* ============================================================================
+   UNLAYERED DARK MODE FALLBACK OVERRIDES (Slate-Navy Palette)
+   Ensures dev (Turbopack) and prod builds remain consistent for any component
+   that still references legacy hex utilities.
+   ============================================================================ */
+
+html.dark .bg-white {
+  background-color: #1d2027;
+}
+
+html.dark .bg-\[\#F8F9FA\],
+html.dark .bg-\[\#F8F9FA\]\/70,
+html.dark .bg-\[\#F1F3F4\] {
+  background-color: #191c23;
+}
+
+html.dark .bg-\[\#E8EAED\],
+html.dark .bg-\[\#DADCE0\] {
+  background-color: #32353c;
+}
+
+html.dark .hover\:bg-\[\#F8F9FA\]:hover,
+html.dark .hover\:bg-\[\#F1F3F4\]:hover,
+html.dark .hover\:bg-\[\#E8EAED\]:hover {
+  background-color: #272a31;
+}
+
+html.dark .hover\:bg-\[\#D2E3FC\]:hover {
+  background-color: #2e4673;
+}
+
+html.dark .hover\:bg-\[\#F9D3D0\]:hover,
+html.dark .hover\:bg-\[\#F9DEDC\]:hover {
+  background-color: rgba(255, 137, 125, 0.25);
+}
+
+html.dark .hover\:bg-\[\#CEEAD6\]:hover {
+  background-color: rgba(109, 213, 140, 0.25);
+}
+
+html.dark .border-\[\#DADCE0\],
+html.dark .border-\[\#DADCE0\]\/70,
+html.dark .border-\[\#E8EAED\],
+html.dark .border-white {
+  border-color: #414754;
+}
+
+html.dark .text-\[\#202124\],
+html.dark .text-\[\#3C4043\] {
+  color: #e0e2ec;
+}
+
+html.dark .text-\[\#595959\],
+html.dark .text-\[\#595959\]\/70,
+html.dark .text-\[\#595959\]\/75,
+html.dark .text-\[\#595959\]\/80 {
+  color: #c1c6d6;
+}
+
+html.dark .text-\[\#1A73E8\],
+html.dark .text-\[\#1558B0\] {
+  color: #adc7ff;
+}
+
+html.dark .text-\[\#B3261E\],
+html.dark .text-\[\#D93025\] {
+  color: #ffdad6;
+}
+
+html.dark .text-\[\#7A4B00\],
+html.dark .text-\[\#E37400\] {
+  color: #ffe08a;
+}
+
+html.dark .text-\[\#137333\],
+html.dark .text-\[\#1E8E3E\] {
+  color: #c4eed0;
+}
+
+html.dark .bg-\[\#E8F0FE\],
+html.dark .hover\:bg-\[\#E8F0FE\]:hover {
+  background-color: #17335e;
+}
+
+html.dark .bg-\[\#E8F0FE\]\/60,
+html.dark .bg-\[\#E8F0FE\]\/35 {
+  background-color: rgba(23, 51, 94, 0.72);
+}
+
+html.dark .border-\[\#AECBFA\],
+html.dark .border-\[\#AECBFA\]\/50 {
+  border-color: rgba(173, 199, 255, 0.38);
+}
+
+html.dark .bg-\[\#FCE8E6\],
+html.dark .hover\:bg-\[\#FCE8E6\]:hover {
+  background-color: #5c1414;
+}
+
+html.dark .bg-\[\#FCE8E6\]\/35,
+html.dark .bg-\[\#FCE8E6\]\/30,
+html.dark .hover\:bg-\[\#FCE8E6\]\/60:hover {
+  background-color: rgba(92, 20, 20, 0.58);
+}
+
+html.dark .border-\[\#F2B8B5\],
+html.dark .border-\[\#D93025\],
+html.dark .border-\[\#B3261E\]\/30 {
+  border-color: rgba(255, 137, 125, 0.42);
+}
+
+html.dark .bg-\[\#FEF7E0\] {
+  background-color: #4a3300;
+}
+
+html.dark .bg-\[\#FEF7E0\]\/60,
+html.dark .bg-\[\#FEF7E0\]\/45 {
+  background-color: rgba(74, 51, 0, 0.65);
+}
+
+html.dark .border-\[\#F9AB00\],
+html.dark .border-\[\#F9AB00\]\/60 {
+  border-color: rgba(249, 171, 0, 0.48);
+}
+
+html.dark .bg-\[\#E6F4EA\],
+html.dark .hover\:bg-\[\#E6F4EA\]:hover {
+  background-color: #113d22;
+}
+
+html.dark .bg-\[\#E6F4EA\]\/50 {
+  background-color: rgba(17, 61, 34, 0.68);
+}
+
+html.dark .border-\[\#A8DAB5\] {
+  border-color: rgba(109, 213, 140, 0.42);
+}
+
+html.dark input:not([type="checkbox"]):not([type="radio"]),
+html.dark select,
+html.dark textarea {
+  background-color: #272a31;
+  color: #e0e2ec;
+  border-color: #414754;
+}
+
+html.dark input::placeholder,
+html.dark textarea::placeholder {
+  color: #8b909f;
 }

@@ -1,0 +1,59 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { hashPassword, setSessionCookie } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
+import {
+  deriveInitials,
+  deriveNameFromEmail,
+  parseJsonBody,
+  pickClassroomColor,
+  USER_SELECT,
+} from "@/app/api/_lib/helpers";
+
+const googleSchema = z.object({
+  email: z.string().trim().email("Format email Google tidak valid."),
+  name: z.string().trim().optional(),
+});
+
+export async function POST(request: Request) {
+  const parsed = await parseJsonBody(request, googleSchema);
+  if (parsed.error) return parsed.error;
+
+  const email = parsed.data.email.toLowerCase();
+
+  let user = await prisma.user.findUnique({
+    where: { email },
+    select: USER_SELECT,
+  });
+
+  if (!user) {
+    if (!email.endsWith("@student.uny.ac.id")) {
+      return NextResponse.json(
+        {
+          error:
+            "Gunakan akun Google kampus (@student.uny.ac.id) atau akun demo yang tersedia.",
+        },
+        { status: 403 }
+      );
+    }
+
+    const displayName = parsed.data.name || deriveNameFromEmail(email);
+    const passwordHash = await hashPassword("password123");
+
+    user = await prisma.user.create({
+      data: {
+        name: displayName,
+        email,
+        nim: null,
+        passwordHash,
+        initials: deriveInitials(displayName),
+        avatarColor: pickClassroomColor(email),
+      },
+      select: USER_SELECT,
+    });
+  }
+
+  await setSessionCookie(user.id);
+
+  return NextResponse.json({ user });
+}
