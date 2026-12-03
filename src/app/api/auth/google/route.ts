@@ -16,6 +16,42 @@ const googleSchema = z.object({
   name: z.string().trim().optional(),
 });
 
+const CANONICAL_DEMO_USERS: Record<
+  string,
+  { name: string; nim: string; avatarColor: string; initials: string }
+> = {
+  "raka.240511@student.uny.ac.id": {
+    name: "Raka Pratama",
+    nim: "24051130088",
+    avatarColor: "#1A73E8",
+    initials: "R",
+  },
+  "dina.240511@student.uny.ac.id": {
+    name: "Dina Maharani",
+    nim: "24051130093",
+    avatarColor: "#1E8E3E",
+    initials: "D",
+  },
+  "budi.240511@student.uny.ac.id": {
+    name: "Budi Santoso",
+    nim: "24051130097",
+    avatarColor: "#E37400",
+    initials: "B",
+  },
+  "siti.240511@student.uny.ac.id": {
+    name: "Siti Rahmawati",
+    nim: "24051130103",
+    avatarColor: "#007B83",
+    initials: "S",
+  },
+  "andi.240511@student.uny.ac.id": {
+    name: "Andi Wijaya",
+    nim: "24051130110",
+    avatarColor: "#8E24AA",
+    initials: "A",
+  },
+};
+
 export async function POST(request: Request) {
   const parsed = await parseJsonBody(request, googleSchema);
   if (parsed.error) return parsed.error;
@@ -29,7 +65,8 @@ export async function POST(request: Request) {
     });
 
     if (!user) {
-      if (!email.endsWith("@student.uny.ac.id")) {
+      const canonical = CANONICAL_DEMO_USERS[email];
+      if (!canonical && !email.endsWith("@student.uny.ac.id")) {
         return NextResponse.json(
           {
             error:
@@ -39,17 +76,18 @@ export async function POST(request: Request) {
         );
       }
 
-      const displayName = parsed.data.name || deriveNameFromEmail(email);
       const passwordHash = await hashPassword("password123");
+      const displayName =
+        canonical?.name || parsed.data.name || deriveNameFromEmail(email);
 
       user = await prisma.user.create({
         data: {
           name: displayName,
           email,
-          nim: null,
+          nim: canonical?.nim ?? null,
           passwordHash,
-          initials: deriveInitials(displayName),
-          avatarColor: pickClassroomColor(email),
+          initials: canonical?.initials ?? deriveInitials(displayName),
+          avatarColor: canonical?.avatarColor ?? pickClassroomColor(email),
         },
         select: USER_SELECT,
       });

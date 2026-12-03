@@ -19,6 +19,8 @@ const THEME_CHANGE_EVENT = "pk-theme-change";
 interface AuthContextValue {
   user: UserDTO | null;
   demoAccounts: UserDTO[];
+  googleOAuthEnabled: boolean;
+  authError: string | null;
   loading: boolean;
   refreshAuth: () => Promise<void>;
   logout: () => Promise<void>;
@@ -74,10 +76,20 @@ function getServerThemeSnapshot(): boolean {
   return false;
 }
 
+interface AuthMePayload {
+  user?: UserDTO | null;
+  demoAccounts?: UserDTO[];
+  googleOAuthEnabled?: boolean;
+  dbError?: string | null;
+  error?: string | null;
+}
+
 export function AppProviders({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const [user, setUser] = useState<UserDTO | null>(null);
   const [demoAccounts, setDemoAccounts] = useState<UserDTO[]>([]);
+  const [googleOAuthEnabled, setGoogleOAuthEnabled] = useState<boolean>(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const darkMode = useSyncExternalStore(
     subscribeTheme,
@@ -102,43 +114,52 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const refreshAuth = useCallback(async () => {
-    try {
-      const res = await fetch("/api/auth/me", { cache: "no-store" });
-      if (!res.ok) {
-        setUser(null);
-        return;
-      }
-      const data = await res.json();
-      setUser(data?.user ?? null);
+  const applyAuthResponse = useCallback(
+    (ok: boolean, data: AuthMePayload | null) => {
+      setUser(ok ? (data?.user ?? null) : null);
       if (Array.isArray(data?.demoAccounts)) {
         setDemoAccounts(data.demoAccounts);
       }
+      setGoogleOAuthEnabled(Boolean(data?.googleOAuthEnabled));
+      setAuthError(
+        data?.dbError ??
+          (!ok
+            ? data?.error || "Gagal memeriksa status autentikasi."
+            : null)
+      );
+    },
+    []
+  );
+
+  const refreshAuth = useCallback(async () => {
+    try {
+      const res = await fetch("/api/auth/me", { cache: "no-store" });
+      const data = (await res
+        .json()
+        .catch(() => null)) as AuthMePayload | null;
+      applyAuthResponse(res.ok, data);
     } catch {
       setUser(null);
+      setAuthError("Gagal memeriksa status autentikasi.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [applyAuthResponse]);
 
   useEffect(() => {
     let active = true;
     fetch("/api/auth/me", { cache: "no-store" })
       .then(async (res) => {
+        const data = (await res
+          .json()
+          .catch(() => null)) as AuthMePayload | null;
         if (!active) return;
-        if (!res.ok) {
-          setUser(null);
-          return;
-        }
-        const data = await res.json();
-        if (!active) return;
-        setUser(data?.user ?? null);
-        if (Array.isArray(data?.demoAccounts)) {
-          setDemoAccounts(data.demoAccounts);
-        }
+        applyAuthResponse(res.ok, data);
       })
       .catch(() => {
-        if (active) setUser(null);
+        if (!active) return;
+        setUser(null);
+        setAuthError("Gagal memeriksa status autentikasi.");
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -146,7 +167,7 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [applyAuthResponse]);
 
   const logout = useCallback(async () => {
     try {
@@ -202,7 +223,15 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, demoAccounts, loading, refreshAuth, logout }}
+      value={{
+        user,
+        demoAccounts,
+        googleOAuthEnabled,
+        authError,
+        loading,
+        refreshAuth,
+        logout,
+      }}
     >
       <ThemeContext.Provider value={{ darkMode, toggleDarkMode }}>
         <ToastContext.Provider value={{ showToast }}>

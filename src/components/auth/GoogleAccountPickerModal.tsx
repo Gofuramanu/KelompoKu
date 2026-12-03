@@ -122,10 +122,10 @@ export function GoogleAccountPickerModal({
                 id="google-picker-title"
                 className="font-display text-base font-bold text-[var(--on-surface)]"
               >
-                Pilih akun Google Kampus
+                Pilih Akun Simulasi Kampus
               </h2>
               <p className="text-xs text-[var(--on-surface-variant)]">
-                Masuk 1-klik ke KelompokKu (SSO Mahasiswa)
+                Mode Uji Coba 1-Klik (Raka, Dina, Budi, Siti, Andi)
               </p>
             </div>
           </div>
@@ -191,7 +191,7 @@ export function GoogleAccountPickerModal({
 
         <div className="flex items-center justify-between gap-2 rounded-b-2xl border-t border-[var(--outline-variant)] bg-[var(--surface-low)] px-5 py-3">
           <span className="text-xs text-[var(--on-surface-variant)]">
-            Simulasi Google OAuth Kampus UNY
+            Simulasi Akun Demo KelompokKu
           </span>
           <button
             type="button"

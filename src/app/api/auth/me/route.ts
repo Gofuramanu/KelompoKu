@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { handleDatabaseError, USER_SELECT } from "@/app/api/_lib/helpers";
+import { getDatabaseErrorMessage, USER_SELECT } from "@/app/api/_lib/helpers";
 
 const DEMO_EMAILS = [
   "raka.240511@student.uny.ac.id",
@@ -12,6 +12,11 @@ const DEMO_EMAILS = [
 ];
 
 export async function GET() {
+  const googleOAuthEnabled = Boolean(
+    process.env.GOOGLE_CLIENT_ID?.trim() &&
+      process.env.GOOGLE_CLIENT_SECRET?.trim()
+  );
+
   try {
     const user = await getCurrentUser();
 
@@ -25,8 +30,26 @@ export async function GET() {
       (a, b) => (orderMap.get(a.email) ?? 99) - (orderMap.get(b.email) ?? 99)
     );
 
-    return NextResponse.json({ user, demoAccounts });
+    return NextResponse.json({
+      user,
+      demoAccounts,
+      googleOAuthEnabled,
+      dbError: null,
+    });
   } catch (err) {
-    return handleDatabaseError(err, "Gagal memuat sesi pengguna.");
+    console.error("[AUTH_ME_ERROR]", err);
+    const dbError = getDatabaseErrorMessage(
+      err,
+      "Gagal terhubung ke database."
+    );
+    return NextResponse.json(
+      {
+        user: null,
+        demoAccounts: [],
+        googleOAuthEnabled,
+        dbError,
+      },
+      { status: 200 }
+    );
   }
 }

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import { getCurrentUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { getDatabaseDiagnostics, prisma } from "@/lib/prisma";
 import type {
   ActivityLogDTO,
   MemberRole,
@@ -65,6 +65,25 @@ export function deriveNameFromEmail(email: string): string {
     .join(" ");
 }
 
+export function getRequestOrigin(request: Request): string {
+  const reqUrl = new URL(request.url);
+  const forwardedProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim();
+  const forwardedHost = request.headers
+    .get("x-forwarded-host")
+    ?.split(",")[0]
+    ?.trim();
+
+  if (forwardedHost) {
+    const proto = forwardedProto || reqUrl.protocol.replace(":", "") || "https";
+    return `${proto}://${forwardedHost}`;
+  }
+
+  return reqUrl.origin;
+}
+
 export async function requireAuth(): Promise<
   { user: UserDTO; error?: never } | { user?: never; error: NextResponse }
 > {
@@ -112,11 +131,23 @@ export async function parseJsonBody<T>(
   return { data: parsed.data };
 }
 
-export function handleDatabaseError(
+export function getDatabaseErrorMessage(
   err: unknown,
   fallbackMessage: string
-): NextResponse {
-  console.error("[API_ERROR]", err);
+): string {
+  const diag = getDatabaseDiagnostics();
+
+  if (!diag.configured) {
+    return "DATABASE_URL belum diatur di Environment Variables Vercel.";
+  }
+
+  if (diag.isExamplePlaceholder) {
+    return "DATABASE_URL di Vercel masih berisi URL contoh (ep-cool-rain-123456). Ganti dengan URL Neon asli Anda di Vercel Settings -> Environment Variables lalu Redeploy.";
+  }
+
+  if (!diag.protocolValid) {
+    return "Format DATABASE_URL di Vercel tidak valid (pastikan diawali postgresql:// tanpa tanda kutip atau kata psql).";
+  }
 
   const code =
     typeof err === "object" && err !== null && "code" in err
@@ -124,25 +155,11 @@ export function handleDatabaseError(
       : "";
   const msg = err instanceof Error ? err.message : String(err);
 
-  if (!process.env.DATABASE_URL) {
-    return NextResponse.json(
-      {
-        error:
-          "Environment variable DATABASE_URL belum dikonfigurasi di server.",
-      },
-      { status: 500 }
-    );
+  if (code === "P2021" || msg.includes("does not exist")) {
+    return "Tabel database belum dibuat. Jalankan npx prisma db push dan npx prisma db seed ke database produksi.";
   }
 
-  if (code === "P2021" || msg.includes("does not exist")) {
-    return NextResponse.json(
-      {
-        error:
-          "Tabel database belum dibuat. Jalankan `npx prisma db push` dan `npx prisma db seed` ke database produksi.",
-      },
-      { status: 500 }
-    );
-  }
+  const diagSuffix = `[Kode: ${code || "DB_CONN"} | Host: ${diag.host ?? "unknown"}]`;
 
   if (
     code === "P1000" ||
@@ -152,16 +169,19 @@ export function handleDatabaseError(
     msg.includes("Authentication failed") ||
     msg.includes("Error validating datasource")
   ) {
-    return NextResponse.json(
-      {
-        error:
-          "Gagal terhubung ke database PostgreSQL. Periksa kembali nilai DATABASE_URL di Environment Variables.",
-      },
-      { status: 500 }
-    );
+    return `Gagal terhubung ke database PostgreSQL. Periksa kembali nilai DATABASE_URL di Environment Variables. ${diagSuffix}`;
   }
 
-  return NextResponse.json({ error: fallbackMessage }, { status: 500 });
+  return `${fallbackMessage} ${diagSuffix}`;
+}
+
+export function handleDatabaseError(
+  err: unknown,
+  fallbackMessage: string
+): NextResponse {
+  console.error("[API_ERROR]", err);
+  const message = getDatabaseErrorMessage(err, fallbackMessage);
+  return NextResponse.json({ error: message }, { status: 500 });
 }
 
 export function emptyStatusBreakdown(): Record<TaskStatus, number> {

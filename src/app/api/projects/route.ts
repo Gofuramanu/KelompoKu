@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import {
+  handleDatabaseError,
   parseJsonBody,
   requireAuth,
   serializeProjectSummary,
@@ -42,125 +43,136 @@ async function generateUniqueJoinCode(): Promise<string> {
   return `PRJ-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
 }
 
+function stripDueSortKey(
+  items: Array<{ dueTs: number; dto: UrgentTaskItemDTO }>
+): UrgentTaskItemDTO[] {
+  return items.sort((a, b) => a.dueTs - b.dueTs).map((entry) => entry.dto);
+}
+
 export async function GET() {
-  const auth = await requireAuth();
-  if (auth.error) return auth.error;
-  const userId = auth.user.id;
+  try {
+    const auth = await requireAuth();
+    if (auth.error) return auth.error;
+    const userId = auth.user.id;
 
-  const projectsRaw = await prisma.project.findMany({
-    where: {
-      members: {
-        some: { userId },
+    const projectsRaw = await prisma.project.findMany({
+      where: {
+        members: {
+          some: { userId },
+        },
       },
-    },
-    include: {
-      members: {
-        include: { user: { select: USER_SELECT } },
+      include: {
+        members: {
+          include: { user: { select: USER_SELECT } },
+        },
+        subTasks: {
+          include: { assignee: { select: USER_SELECT } },
+          orderBy: [{ dueDate: "asc" }],
+        },
       },
-      subTasks: {
-        include: { assignee: { select: USER_SELECT } },
-        orderBy: [{ dueDate: "asc" }],
-      },
-    },
-    orderBy: [{ archived: "asc" }, { mainDeadline: "asc" }],
-  });
+      orderBy: [{ archived: "asc" }, { mainDeadline: "asc" }],
+    });
 
-  const projects = projectsRaw.map((p) => serializeProjectSummary(p, userId));
+    const projects = projectsRaw.map((p) => serializeProjectSummary(p, userId));
 
-  const cutoff48h = Date.now() + 48 * 60 * 60 * 1000;
-  const urgentTasks: Array<UrgentTaskItemDTO & { _dueTs: number }> = [];
-  const myTasks: Array<UrgentTaskItemDTO & { _dueTs: number }> = [];
+    const cutoff48h = Date.now() + 48 * 60 * 60 * 1000;
+    const urgentTasks: Array<{ dueTs: number; dto: UrgentTaskItemDTO }> = [];
+    const myTasks: Array<{ dueTs: number; dto: UrgentTaskItemDTO }> = [];
 
-  for (const project of projectsRaw) {
-    if (project.archived) continue;
+    for (const project of projectsRaw) {
+      if (project.archived) continue;
 
-    for (const task of project.subTasks) {
-      const dueTs = task.dueDate.getTime();
-      const item: UrgentTaskItemDTO & { _dueTs: number } = {
-        id: task.id,
-        title: task.title,
-        status: task.status as TaskStatus,
-        hasBlocker: task.hasBlocker,
-        blockerNote: task.blockerNote,
-        dueDate: task.dueDate.toISOString(),
-        projectId: project.id,
-        projectTitle: project.title,
-        assignee: task.assignee ?? null,
-        _dueTs: dueTs,
-      };
+      for (const task of project.subTasks) {
+        const dueTs = task.dueDate.getTime();
+        const dto: UrgentTaskItemDTO = {
+          id: task.id,
+          title: task.title,
+          status: task.status as TaskStatus,
+          hasBlocker: task.hasBlocker,
+          blockerNote: task.blockerNote,
+          dueDate: task.dueDate.toISOString(),
+          projectId: project.id,
+          projectTitle: project.title,
+          assignee: task.assignee ?? null,
+        };
 
-      const isUrgent =
-        task.status !== "DONE" &&
-        (task.assigneeId === null ||
-          task.hasBlocker ||
-          task.status === "REVIEW_OR_BLOCKED" ||
-          dueTs <= cutoff48h);
+        const isUrgent =
+          task.status !== "DONE" &&
+          (task.assigneeId === null ||
+            task.hasBlocker ||
+            task.status === "REVIEW_OR_BLOCKED" ||
+            dueTs <= cutoff48h);
 
-      if (isUrgent) {
-        urgentTasks.push(item);
-      }
+        if (isUrgent) {
+          urgentTasks.push({ dueTs, dto });
+        }
 
-      if (task.assigneeId === userId) {
-        myTasks.push(item);
+        if (task.assigneeId === userId) {
+          myTasks.push({ dueTs, dto });
+        }
       }
     }
+
+    return NextResponse.json({
+      projects,
+      urgentTasks: stripDueSortKey(urgentTasks),
+      myTasks: stripDueSortKey(myTasks),
+    });
+  } catch (err) {
+    return handleDatabaseError(err, "Gagal memuat daftar proyek.");
   }
-
-  urgentTasks.sort((a, b) => a._dueTs - b._dueTs);
-  myTasks.sort((a, b) => a._dueTs - b._dueTs);
-
-  return NextResponse.json({
-    projects,
-    urgentTasks: urgentTasks.map(({ _dueTs: _, ...rest }) => rest),
-    myTasks: myTasks.map(({ _dueTs: _, ...rest }) => rest),
-  });
 }
 
 export async function POST(request: Request) {
-  const auth = await requireAuth();
-  if (auth.error) return auth.error;
-  const user = auth.user;
+  try {
+    const auth = await requireAuth();
+    if (auth.error) return auth.error;
+    const user = auth.user;
 
-  const parsed = await parseJsonBody(request, createProjectSchema);
-  if (parsed.error) return parsed.error;
+    const parsed = await parseJsonBody(request, createProjectSchema);
+    if (parsed.error) return parsed.error;
 
-  const { title, subtitle, courseCode, mainDeadline, bannerColor } = parsed.data;
-  const joinCode = await generateUniqueJoinCode();
+    const { title, subtitle, courseCode, mainDeadline, bannerColor } =
+      parsed.data;
+    const joinCode = await generateUniqueJoinCode();
 
-  const created = await prisma.project.create({
-    data: {
-      title,
-      subtitle,
-      courseCode: courseCode?.trim() || null,
-      joinCode,
-      bannerColor: bannerColor?.trim() || "#1967D2",
-      mainDeadline: new Date(mainDeadline),
-      members: {
-        create: {
-          userId: user.id,
-          role: "LEADER",
+    const created = await prisma.project.create({
+      data: {
+        title,
+        subtitle,
+        courseCode: courseCode?.trim() || null,
+        joinCode,
+        bannerColor: bannerColor?.trim() || "#1967D2",
+        mainDeadline: new Date(mainDeadline),
+        members: {
+          create: {
+            userId: user.id,
+            role: "LEADER",
+          },
+        },
+        activities: {
+          create: {
+            actorId: user.id,
+            actionType: "PROJECT_CREATED",
+            message: `${user.name} membuat proyek "${title}"`,
+          },
         },
       },
-      activities: {
-        create: {
-          actorId: user.id,
-          actionType: "PROJECT_CREATED",
-          message: `${user.name} membuat proyek "${title}"`,
+      include: {
+        members: {
+          include: { user: { select: USER_SELECT } },
+        },
+        subTasks: {
+          include: { assignee: { select: USER_SELECT } },
         },
       },
-    },
-    include: {
-      members: {
-        include: { user: { select: USER_SELECT } },
-      },
-      subTasks: {
-        include: { assignee: { select: USER_SELECT } },
-      },
-    },
-  });
+    });
 
-  return NextResponse.json(
-    { project: serializeProjectSummary(created, user.id) },
-    { status: 201 }
-  );
+    return NextResponse.json(
+      { project: serializeProjectSummary(created, user.id) },
+      { status: 201 }
+    );
+  } catch (err) {
+    return handleDatabaseError(err, "Gagal membuat proyek baru.");
+  }
 }

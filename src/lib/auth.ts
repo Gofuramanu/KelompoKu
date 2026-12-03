@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import type { UserDTO } from "@/types/domain";
 
@@ -14,6 +14,12 @@ interface SessionPayload {
 
 function getAuthSecret(): string {
   return process.env.AUTH_SECRET || "imk-kel3-local-secret-2026";
+}
+
+async function isSecureRequest(): Promise<boolean> {
+  const headerStore = await headers();
+  const proto = headerStore.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  return proto === "https" || process.env.VERCEL === "1";
 }
 
 export async function hashPassword(password: string): Promise<string> {
@@ -87,7 +93,7 @@ export async function setSessionCookie(userId: string): Promise<void> {
     sameSite: "lax",
     path: "/",
     maxAge: SESSION_TTL_SECONDS,
-    secure: process.env.NODE_ENV === "production",
+    secure: await isSecureRequest(),
   });
 }
 
@@ -98,7 +104,7 @@ export async function clearSessionCookie(): Promise<void> {
     sameSite: "lax",
     path: "/",
     maxAge: 0,
-    secure: process.env.NODE_ENV === "production",
+    secure: await isSecureRequest(),
   });
 }
 
